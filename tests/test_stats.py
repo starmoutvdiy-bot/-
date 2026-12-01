@@ -88,3 +88,18 @@ class TestReadability:
 
     def test_empty_returns_zero(self):
         assert compute_readability([]) == 0.0
+
+
+class TestPunctuationHandling:
+    def test_punctuation_stripped(self):
+        stats = compute_stats(["The mat. A mat, the MAT!"])
+        assert dict(stats.top_words)["mat"] == 3
+        assert "mat." not in dict(stats.top_words)
+
+    def test_apostrophes_kept(self):
+        stats = compute_stats(["don't stop"])
+        assert dict(stats.top_words) == {"don't": 1, "stop": 1}
+
+    def test_lone_punctuation_not_a_word(self):
+        stats = compute_stats(["hello - world ..."])
+        assert stats.word_count == 2

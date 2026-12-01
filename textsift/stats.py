@@ -7,6 +7,11 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 
+# A word is a run of letters/digits, optionally joined by apostrophes
+# (so "don't" stays one word). Surrounding punctuation is ignored.
+_TOKEN = re.compile(r"\w+(?:['’]\w+)*")
+
+
 @dataclass
 class TextStats:
     """Aggregate statistics for a body of text."""
@@ -25,14 +30,16 @@ def compute_stats(lines: list[str], *, top_n: int = 10) -> TextStats:
         lines: Input lines of text.
         top_n: How many of the most frequent words to include.
 
+    Words are case-insensitive and stripped of surrounding punctuation,
+    so "Mat." and "mat" count as the same word.
+
     Returns:
         A populated TextStats instance.
     """
     word_counter: Counter[str] = Counter()
 
     for line in lines:
-        words = line.lower().split()
-        word_counter.update(words)
+        word_counter.update(_TOKEN.findall(line.lower()))
 
     return TextStats(
         line_count=len(lines),

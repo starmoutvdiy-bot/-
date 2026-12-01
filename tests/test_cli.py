@@ -35,3 +35,19 @@ def test_stats_readability():
     result = run(["stats", "--readability"], "The cat sat.\n")
     assert result.exit_code == 0
     assert "Readability (Flesch):" in result.output
+
+
+def test_transform_chain():
+    result = run(["transform", "-t", "strip", "-t", "drop-empty", "-t", "upper"], "  a \n   \nb\n")
+    assert result.exit_code == 0
+    assert result.output == "A\nB\n"
+
+
+def test_transform_squeeze():
+    result = run(["transform", "-t", "squeeze"], "a   b    c\n")
+    assert result.output == "a b c\n"
+
+
+def test_transform_unknown_name_errors():
+    result = run(["transform", "-t", "nope"], "a\n")
+    assert result.exit_code != 0

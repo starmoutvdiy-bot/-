@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import click
 
-from textsift.filters import deduplicate_lines, filter_lines, slice_lines
+from textsift.filters import deduplicate_lines, filter_lines, slice_lines, transform_lines
 from textsift.stats import compute_readability, compute_stats, format_stats
 
 
@@ -52,6 +52,37 @@ def slice_cmd(file: click.File, start: int | None, end: int | None, step: int | 
     except ValueError as exc:
         raise click.BadParameter(str(exc), param_hint="--step") from exc
     for line in results:
+        click.echo(line)
+
+
+TRANSFORMS = {
+    "strip": str.strip,
+    "lower": str.lower,
+    "upper": str.upper,
+    "title": str.title,
+    "squeeze": lambda s: " ".join(s.split()),
+    "drop-empty": lambda s: s if s.strip() else None,
+}
+
+
+@main.command("transform")
+@click.argument("file", type=click.File("r"), default="-")
+@click.option(
+    "-t",
+    "--transform",
+    "names",
+    multiple=True,
+    required=True,
+    type=click.Choice(list(TRANSFORMS)),
+    help="Transformation to apply; repeat to chain (applied in the order given).",
+)
+def transform_cmd(file: click.File, names: tuple[str, ...]) -> None:
+    """Apply a chain of transformations to each line of FILE (or stdin).
+
+    Example: textsift transform -t strip -t drop-empty -t upper notes.txt
+    """
+    lines = [line.rstrip("\n") for line in file.readlines()]
+    for line in transform_lines(lines, [TRANSFORMS[n] for n in names]):
         click.echo(line)
 
 
