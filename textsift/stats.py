@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
+
+
+# A word is a run of letters/digits, optionally joined by apostrophes
+# (so "don't" stays one word). Surrounding punctuation is ignored.
+_TOKEN = re.compile(r"\w+(?:['’]\w+)*")
 
 
 @dataclass
@@ -24,14 +30,16 @@ def compute_stats(lines: list[str], *, top_n: int = 10) -> TextStats:
         lines: Input lines of text.
         top_n: How many of the most frequent words to include.
 
+    Words are case-insensitive and stripped of surrounding punctuation,
+    so "Mat." and "mat" count as the same word.
+
     Returns:
         A populated TextStats instance.
     """
     word_counter: Counter[str] = Counter()
 
     for line in lines:
-        words = line.lower().split()
-        word_counter.update(words)
+        word_counter.update(_TOKEN.findall(line.lower()))
 
     return TextStats(
         line_count=len(lines),
@@ -62,7 +70,36 @@ def format_stats(stats: TextStats) -> str:
     )
 
 
-# TODO (medium): Add a `compute_readability(lines)` function that returns a
-# Flesch-Kincaid reading ease score. Requires counting syllables per word
-# (a heuristic approach using vowel groups is acceptable). Add a brief
-# docstring citing the formula.
+_VOWEL_GROUPS = re.compile(r"[aeiouy]+")
+_WORD = re.compile(r"[A-Za-z]+")
+_SENTENCE_END = re.compile(r"[.!?]+")
+
+
+def count_syllables(word: str) -> int:
+    """Estimate syllables in a word by counting vowel groups (heuristic)."""
+    word = word.lower()
+    count = len(_VOWEL_GROUPS.findall(word))
+    if word.endswith("e") and not word.endswith("le") and count > 1:
+        count -= 1  # silent trailing "e"
+    return max(count, 1)
+
+
+def compute_readability(lines: list[str]) -> float:
+    """Return the Flesch reading ease score for the text.
+
+    Formula (Flesch, 1948)::
+
+        206.835 - 1.015 * (words / sentences) - 84.6 * (syllables / words)
+
+    Higher scores mean easier text (90-100: very easy, 0-30: very hard).
+    Syllables are estimated with a vowel-group heuristic. Text with no
+    terminal punctuation counts as one sentence. Returns 0.0 for text
+    without words.
+    """
+    text = " ".join(lines)
+    words = _WORD.findall(text)
+    if not words:
+        return 0.0
+    sentences = max(len(_SENTENCE_END.findall(text)), 1)
+    syllables = sum(count_syllables(w) for w in words)
+    return 206.835 - 1.015 * (len(words) / sentences) - 84.6 * (syllables / len(words))

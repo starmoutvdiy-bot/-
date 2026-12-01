@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from textsift.filters import deduplicate_lines, filter_lines
+from textsift.filters import deduplicate_lines, filter_lines, slice_lines, transform_lines
 
 
 class TestFilterLines:
@@ -41,3 +41,47 @@ class TestDeduplicateLines:
 
     def test_empty_input(self):
         assert deduplicate_lines([]) == []
+
+
+class TestSliceLines:
+    LINES = ["a", "b", "c", "d", "e"]
+
+    def test_basic(self):
+        assert slice_lines(self.LINES, 1, 3) == ["b", "c"]
+
+    def test_negative_indices(self):
+        assert slice_lines(self.LINES, -2) == ["d", "e"]
+        assert slice_lines(self.LINES, None, -3) == ["a", "b"]
+
+    def test_step(self):
+        assert slice_lines(self.LINES, step=2) == ["a", "c", "e"]
+
+    def test_negative_step(self):
+        assert slice_lines(self.LINES, step=-1) == ["e", "d", "c", "b", "a"]
+
+    def test_zero_step_raises(self):
+        with pytest.raises(ValueError):
+            slice_lines(self.LINES, step=0)
+
+
+class TestTransformLines:
+    def test_applies_in_order(self):
+        result = transform_lines(["  hi  "], [str.strip, str.upper])
+        assert result == ["HI"]
+
+    def test_none_drops_line(self):
+        drop_empty = lambda s: s or None  # noqa: E731
+        assert transform_lines(["a", "", "b"], [drop_empty]) == ["a", "b"]
+
+    def test_short_circuit(self):
+        calls = []
+
+        def record(s):
+            calls.append(s)
+            return s
+
+        transform_lines(["x"], [lambda s: None, record])
+        assert calls == []
+
+    def test_no_transformations(self):
+        assert transform_lines(["a", "b"], []) == ["a", "b"]

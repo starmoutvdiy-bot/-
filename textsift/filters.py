@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Callable
 
 
 def filter_lines(
@@ -54,13 +55,41 @@ def deduplicate_lines(lines: list[str], *, preserve_order: bool = True) -> list[
     return list(set(lines))
 
 
-# TODO (medium): Add a `slice_lines(lines, start, end)` function that supports
-# Python-style negative indexing and step values, mirroring the semantics of
-# list slicing. Should raise ValueError for invalid step=0. Add corresponding
-# tests in tests/test_filters.py.
+def slice_lines(
+    lines: list[str],
+    start: int | None = None,
+    end: int | None = None,
+    step: int | None = None,
+) -> list[str]:
+    """Return a slice of lines using Python list-slicing semantics.
+
+    Supports negative indices and step values, exactly like ``lines[start:end:step]``.
+
+    Raises:
+        ValueError: If ``step`` is 0.
+    """
+    if step == 0:
+        raise ValueError("step must not be zero")
+    return lines[start:end:step]
 
 
-# TODO (hard): Add a `transform_lines(lines, transformations)` function where
-# `transformations` is a list of callables applied in sequence to each line.
-# Should support short-circuit: if a transformation returns None, skip that
-# line entirely. This would allow composable pipelines (strip, upper, filter).
+def transform_lines(
+    lines: list[str],
+    transformations: list[Callable[[str], str | None]],
+) -> list[str]:
+    """Apply a sequence of transformations to each line.
+
+    Each callable receives the output of the previous one. If any
+    transformation returns ``None``, the line is dropped and the remaining
+    transformations are skipped for that line (short-circuit).
+    """
+    result: list[str] = []
+    for line in lines:
+        current: str | None = line
+        for transform in transformations:
+            current = transform(current)
+            if current is None:
+                break
+        if current is not None:
+            result.append(current)
+    return result
